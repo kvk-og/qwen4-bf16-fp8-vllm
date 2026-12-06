@@ -1,0 +1,15 @@
+{%- set effort = reasoning_effort or 'high' -%}
+{{- '<|im_start|>system\nReasoning effort is set to ' + effort + '.<|im_end|>\n' -}}
+{%- for message in messages -%}
+{%- set role = message['role'] -%}
+{%- if role == 'system' -%}
+{{- '<|im_start|>system\n' + (message['content'] or '') + '<|im_end|>\n' -}}
+{%- elif role == 'user' -%}
+{{- '<|im_start|>user\n' + (message['content'] or '') + '<|im_end|>\n' -}}
+{%- elif role == 'assistant' -%}
+{{- '<|im_start|>assistant\n<think>' + (message.get('reasoning_content') or '') + '</think>' + (message.get('content') or '') + '<|im_end|>\n' -}}
+{%- endif -%}
+{%- endfor -%}
+{%- if add_generation_prompt -%}
+{{- '<|im_start|>assistant\n<think>' -}}
+{%- endif -%}

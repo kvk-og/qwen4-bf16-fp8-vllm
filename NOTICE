@@ -1,0 +1,9 @@
+qwen4-bf16-fp8-vllm
+Copyright 2026 kvk-og
+
+This product includes configuration and chat-template files derived from
+Qwen4-35B-A3B (https://huggingface.co/Qwen/Qwen4-35B-A3B),
+Copyright Alibaba Group, licensed under the Apache License, Version 2.0.
+
+The build and serving scripts in this repository are original work,
+licensed under the Apache License, Version 2.0 (see LICENSE).

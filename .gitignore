@@ -1,0 +1,16 @@
+# Local artifacts that must never be committed
+__pycache__/
+*.py[cod]
+*.log
+.env
+
+# Model weights / caches (hundreds of GB)
+Qwen4-*/
+models/
+triton-cache/
+.cache/
+
+# Editors
+.vscode/
+.idea/
+*.swp
