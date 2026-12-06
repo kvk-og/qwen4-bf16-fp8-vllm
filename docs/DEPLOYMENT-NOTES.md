@@ -107,18 +107,28 @@ then failed in `unquantized_fused_moe_method.forward_native` with
 | Host available | ~25–28 GiB |
 
 KV cost is ~22 KB/token at BF16, so 12 GB ≈ 545K tokens total — 256K × 2
-sequences fits with room to spare.
+sequences fits with room to spare. The field sessions confirm it: two 65K-token
+sequences peaked at 23.5% of the pool (~2.8 GB).
 
 ## Measured performance
 
-| Metric | Value |
-|---|---|
-| Decode | ~25 tok/s single-stream (peak ~49) |
-| TPOT | ~178 ms |
-| TTFT (mean/median) | ~9.5 / 7.1 s |
-| TTFT at concurrency 2 | ~5.3 s |
+Two recorded DSH sessions that completed real work are the end-to-end reference
+([FIELD-SESSIONS.md](FIELD-SESSIONS.md)):
 
-TTFT is prefill-bound (linear + sparse attention), not N-gram-bound.
+| Metric | Field sessions |
+|---|---|
+| Decode | 13.9 / 12.1 tok/s per stream; 16.8 / 13.3 per median step |
+| TPOT | 59–83 ms between streamed tokens |
+| TTFT | median 2.5 s, p90 8.9 s (82% prefix-cache hit); cold prefills to ~80 s |
+| Peak KV | 23.5% of 12 GB with both sessions live (~2.8 GB) |
+
+Steady-state `bench-qwen4.sh` reports ~25 tok/s single-stream (peak ~49). vLLM's
+own 10 s windows during the sessions read 16.9 tok/s per sequence and 26.4 tok/s
+with two; the sessions' median step rates sum to ~30 tok/s and their best steps
+reach ~34 — the ~32 tok/s two-stream figure this deployment is quoted at. TTFT is
+prefill-bound (linear + sparse attention), not N-gram-bound, and the prefix cache
+is why a warm step starts in ~2.5 s while a cold 65K prefill takes tens of
+seconds.
 
 ## Lessons
 

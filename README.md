@@ -20,7 +20,7 @@ with every matmul still in BF16.
 | Engine | vLLM 0.32.1 (ROCm 10.2), `rocm/vllm:latest` |
 | Hardware | Ryzen AI MAX+ 395 / Radeon 8060S (gfx1151), 128 GB LPDDR5X |
 | Context | 262,144 × 2 sequences, ~12 GB BF16 KV |
-| Decode | ~25 tok/s single-stream (peak ~49), TPOT ~178 ms |
+| Decode | ~25 tok/s single-stream bench (peak ~49); 12–17 tok/s per stream in field sessions |
 | Verified | 2026-12-06 — tools, thinking, long context |
 
 ## Why the obvious setups fail on this box
@@ -103,6 +103,10 @@ a typical Ubuntu host; override `GROUP_A`/`GROUP_B` if yours differ.
    ./bench-qwen4.sh                       # 32 prompts, concurrency 2
    ```
 
+   Compare the bench with the field-session numbers in
+   [docs/FIELD-SESSIONS.md](docs/FIELD-SESSIONS.md): the bench is steady state,
+   the sessions are what a long agent run sees.
+
 ## Knobs
 
 All are environment variables on `serve-qwen4-mixed-032.sh`.
@@ -132,6 +136,10 @@ Smaller footprint: `MAX_LEN=131072 MAX_NUM_SEQS=1 KV_BYTES=6000000000 ./serve-qw
 | GTT (weights + KV) | 85.7 GiB + 12 GB |
 | Host `Shmem` | 319 MB |
 | Host RAM free | ~25–28 GiB |
+
+Under load the field sessions used 23.5% of the 12 GB KV pool at peak, with two
+65K-token sequences live (~2.8 GB at ~22 KB/token); see
+[docs/FIELD-SESSIONS.md](docs/FIELD-SESSIONS.md).
 
 `cpu_offload=false` matters: pinned-host N-gram pushes ~30 GiB into `Shmem`,
 exhausts RAM, and swap-thrashes. Decode speed is identical either way.
@@ -163,21 +171,20 @@ lands in `chat_template_kwargs`; see [docs/DSH.md](docs/DSH.md).
 
 | Metric | Value |
 |---|---|
-| Decode | ~25 tok/s single-stream (peak ~49) |
-| TPOT | ~178 ms |
-| TTFT | 7–9.5 s (prefill-bound) |
-| Context math | ~22 KB/token; 12 GB → ~545K tokens total |
+| Decode | ~25 tok/s single-stream bench (peak ~49); 13.9 / 12.1 tok/s per stream in field sessions |
+| TPOT | 59–83 ms between streamed tokens (field sessions) |
+| TTFT | median 2.5 s, p90 8.9 s in field sessions (82% prefix-cache hit; cold prefills to ~80 s) |
+| Context math | ~22 KB/token; field sessions peaked at 64,948 tokens, 23.5% of the 12 GB KV with both live |
+
+The 25 tok/s bench figure is short-prompt steady state for one stream. Two recorded
+DSH sessions that met their objectives (SolidCraft toolchain install; Bambu Studio +
+OrcaSlicer with one shared config library) show what a user gets end to end: 13.9 and
+12.1 tok/s per stream, 16.8 and 13.3 on a median step, ~30–34 tok/s when both
+sequences decode at once. Sizes, TTFT, KV, method, and the script that reproduces the
+numbers: [docs/FIELD-SESSIONS.md](docs/FIELD-SESSIONS.md).
 
 This is a single-user quality box. Concurrency does not scale well on unified
 LPDDR5X; `--max-num-seqs` is a queue cap, not a throughput multiplier.
-
-Steady-state decode is not the whole story. Two real DSH sessions that met their
-objectives (SolidCraft toolchain install; Bambu Studio + OrcaSlicer with one shared
-config library) decoded at 13.9 and 12.1 tok/s per stream, 16.8 and 13.3 tok/s on a
-median step, over 2.95M and 2.02M prompt tokens respectively — ~30–34 tok/s when both
-sequences decode at once, the ~32 tok/s this box is quoted at. Sizes, method, and the
-script that reproduces the table:
-[docs/FIELD-SESSIONS.md](docs/FIELD-SESSIONS.md).
 
 ## Limitations
 

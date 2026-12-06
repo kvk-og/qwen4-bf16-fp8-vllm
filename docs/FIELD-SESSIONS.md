@@ -7,7 +7,10 @@ objective.
 
 Two DSH (DeepSeek Harness) sessions on this box did, on 2026-12-06, against the
 served mixed checkpoint with reasoning effort routed through the chat template.
-Their logs are the evidence behind the throughput and size numbers below.
+Their logs are the reference for every performance figure quoted in this
+repository: [README.md](../README.md), [DEPLOYMENT-NOTES.md](DEPLOYMENT-NOTES.md),
+[DSH.md](DSH.md), and the [bench](../bench-qwen4.sh) and
+[serve](../serve-qwen4-mixed-032.sh) scripts.
 
 ## Method
 
@@ -22,6 +25,7 @@ shows in its composer stats pill:
   per 10 s window.
 - **Prompt tokens** — summed over steps. A step re-sends the whole prompt, so this
   measures the context the session actually walked, not unique text.
+- **TTFT** — step start to the first streamed token; the session's prefill cost.
 - **Peak request context** — the largest prompt the session sent, i.e. the KV
   footprint that mattered.
 - **Wall clock** — first to last event, including tool runs and idle time.
@@ -51,6 +55,8 @@ Both sessions ran in a 3D-modelling workspace (`~/3DModelling`) and both complet
 | Decode wall time | 5,946 s | 3,418 s | 2,528 s |
 | Session decode | 13.1 tok/s | 13.9 tok/s | 12.1 tok/s |
 | Median step decode | 13.4 tok/s | 16.8 tok/s | 13.3 tok/s |
+| TTFT median | 2.5 s | 2.6 s | 2.3 s |
+| TTFT p90 | 8.9 s | 9.0 s | 5.3 s |
 | Stored log | 1.05 MB (3.26 MB raw) | 679 KB (2.08 MB raw) | 398 KB (1.18 MB raw) |
 
 Totals: 13 turns, 120 steps, 152 tool calls, 4,973,341 prompt tokens and 78,004
@@ -70,12 +76,18 @@ quoted at. The ~25 tok/s in the headline table is short-prompt steady state for 
 stream; long, tool-heavy turns land lower, and that lower number is what a user
 feels.
 
+**TTFT and prefix cache.** Median time to first token is 2.5 s across 112 steps
+(p90 8.9 s), because vLLM reported an 82% prefix-cache hit rate: DSH re-sends the
+same prompt prefix, so most steps prefill only the new tail. A cold prefill of the
+full ~65K context is a different job — the slowest step in each session took 77 s
+and 80 s.
+
 **Session size.** 5.0M prompt tokens produced only 78K output tokens: a 64:1
 ratio. The workload is context-heavy (prefill and TTFT), not decode-heavy — every
 step re-sends up to ~65K tokens, and the wall clock is dominated by that plus tool
-runs, not by token generation. Two 65K-token sessions occupy about 2.9 GB of the
-12 GB KV pool (~22 KB/token), so the 262K window and the two-sequence cap both hold
-up under real use.
+runs, not by token generation. vLLM reported 23.5% of the 12 GB KV pool at peak
+with both sessions live (~2.8 GB, ~22 KB/token), so the 262K window and the
+two-sequence cap both hold up under real use.
 
 **Log size.** 1.1 MB of stored Session logs for 13 turns and 120 steps is a useful
 sizing fact of its own: long agent sessions are compact on disk but expensive in

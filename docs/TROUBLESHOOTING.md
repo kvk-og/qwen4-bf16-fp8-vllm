@@ -43,3 +43,5 @@ Symptom → cause → fix, in the order the failures actually show up.
 | thinking effort has no effect | DSH sends OpenAI-shaped `reasoning_effort` | `compat: {thinkingFormat: chat-template, chatTemplateKwargs: {reasoning_effort: "$thinking.effort"}}` |
 
 More detail in [DEPLOYMENT-NOTES.md](DEPLOYMENT-NOTES.md) and [DSH.md](DSH.md).
+What this stack actually delivers under agent load — decode, TTFT, KV — is in
+[FIELD-SESSIONS.md](FIELD-SESSIONS.md).

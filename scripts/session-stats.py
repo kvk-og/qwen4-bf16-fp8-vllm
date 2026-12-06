@@ -78,6 +78,8 @@ class SessionStats:
     peak_context: int = 0
     decode_ms: int = 0
     step_tps: list[float] = field(default_factory=list)
+    ttft_ms: list[int] = field(default_factory=list)
+    step_starts: dict[tuple[int, int], int] = field(default_factory=dict)
     raw_bytes: int = 0
     stored_bytes: int = 0
 
@@ -92,6 +94,7 @@ class SessionStats:
             self.turns += 1
         elif event["type"] == "step/start":
             self.steps += 1
+            self.step_starts[(data.get("turn"), data.get("step"))] = completed_time
         elif event["type"] == "tool/call":
             self.tool_calls += 1
         elif event["type"] == "assistant/message":
@@ -102,6 +105,9 @@ class SessionStats:
             self.output_tokens += output
             self.peak_context = max(self.peak_context, prompt)
             first = first_token_time(data.get("stream") or [])
+            started = self.step_starts.get((data.get("turn"), data.get("step")))
+            if first is not None and started is not None:
+                self.ttft_ms.append(max(0, first - started))
             if first is not None and output:
                 span = max(0, completed_time - first)
                 self.decode_ms += span
@@ -121,6 +127,17 @@ class SessionStats:
     @property
     def median_step_tps(self) -> float:
         return statistics.median(self.step_tps) if self.step_tps else 0.0
+
+    @property
+    def median_ttft_s(self) -> float:
+        return statistics.median(self.ttft_ms) / 1000 if self.ttft_ms else 0.0
+
+    @property
+    def p90_ttft_s(self) -> float:
+        if not self.ttft_ms:
+            return 0.0
+        ordered = sorted(self.ttft_ms)
+        return ordered[min(len(ordered) - 1, int(len(ordered) * 0.9) - 1)] / 1000
 
 
 def parse_session(path: Path) -> SessionStats:
@@ -165,14 +182,16 @@ def print_table(rows: list[SessionStats]) -> None:
     print(
         f"{'session':<38} {'turns':>5} {'steps':>5} {'tools':>5} "
         f"{'prompt tok':>11} {'out tok':>8} {'peak ctx':>8} "
-        f"{'decode s':>9} {'tok/s':>6} {'med step':>8} {'wall':>6} {'log':>9}"
+        f"{'decode s':>9} {'tok/s':>6} {'med step':>8} {'ttft50':>7} {'ttft90':>7} "
+        f"{'wall':>6} {'log':>9}"
     )
-    print("-" * 133)
+    print("-" * 151)
     for row in rows:
         print(
             f"{row.session_id[:38]:<38} {row.turns:>5} {row.steps:>5} {row.tool_calls:>5} "
             f"{row.input_tokens:>11,} {row.output_tokens:>8,} {row.peak_context:>8,} "
             f"{row.decode_ms / 1000:>9.1f} {row.tps:>6.2f} {row.median_step_tps:>8.1f} "
+            f"{row.median_ttft_s:>7.1f} {row.p90_ttft_s:>7.1f} "
             f"{clock(row.wall_s):>6} {human_bytes(row.stored_bytes):>9}"
         )
     if len(rows) > 1:
@@ -180,12 +199,15 @@ def print_table(rows: list[SessionStats]) -> None:
         output = sum(r.output_tokens for r in rows)
         decode = sum(r.decode_ms for r in rows) / 1000
         median_step = statistics.median([t for r in rows for t in r.step_tps])
-        print("-" * 133)
+        ttft = sorted(t for r in rows for t in r.ttft_ms)
+        print("-" * 151)
         print(
             f"{'total':<38} {sum(r.turns for r in rows):>5} {sum(r.steps for r in rows):>5} "
             f"{sum(r.tool_calls for r in rows):>5} {prompt:>11,} {output:>8,} "
             f"{max(r.peak_context for r in rows):>8,} {decode:>9.1f} "
             f"{output / decode:>6.2f} {median_step:>8.1f} "
+            f"{statistics.median(ttft) / 1000:>7.1f} "
+            f"{ttft[min(len(ttft) - 1, int(len(ttft) * 0.9) - 1)] / 1000:>7.1f} "
             f"{clock(sum(r.wall_s for r in rows)):>6} {human_bytes(sum(r.stored_bytes for r in rows)):>9}"
         )
         print(
@@ -217,7 +239,29 @@ def main(argv: list[str]) -> int:
         except OSError as exc:
             sys.exit(f"error: cannot read {path}: {exc}")
     if args.json:
-        print(json.dumps([row.__dict__ | {"tps": row.tps, "wall_s": row.wall_s} for row in rows], indent=1))
+        payload = [
+            {
+                "session_id": row.session_id,
+                "cwd": row.cwd,
+                "turns": row.turns,
+                "steps": row.steps,
+                "tool_calls": row.tool_calls,
+                "events": row.events,
+                "input_tokens": row.input_tokens,
+                "output_tokens": row.output_tokens,
+                "peak_context": row.peak_context,
+                "decode_ms": row.decode_ms,
+                "tps": row.tps,
+                "median_step_tps": row.median_step_tps,
+                "ttft_median_s": row.median_ttft_s,
+                "ttft_p90_s": row.p90_ttft_s,
+                "wall_s": row.wall_s,
+                "stored_bytes": row.stored_bytes,
+                "raw_bytes": row.raw_bytes,
+            }
+            for row in rows
+        ]
+        print(json.dumps(payload, indent=1))
         return 0
     print_table(rows)
     return 0

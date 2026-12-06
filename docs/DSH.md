@@ -35,6 +35,10 @@ an explicit `contextWindow`, DSH budgets against the larger number and a long ag
 session can walk past the server's real limit. `maxTokens` matches the model card's
 131,072-token output cap.
 
+The two field sessions peaked at 64,948 prompt tokens — a quarter of the window —
+so 262,144 is headroom under real agent load, not a tight fit
+([FIELD-SESSIONS.md](FIELD-SESSIONS.md)).
+
 **`thinkingFormat: chat-template` + `chatTemplateKwargs`**
 By default DSH sends an OpenAI-shaped top-level `reasoning_effort`. Qwen4's chat
 template reads `reasoning_effort` from `chat_template_kwargs`, so the top-level

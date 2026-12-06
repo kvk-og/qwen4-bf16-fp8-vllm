@@ -2,6 +2,9 @@
 # SPDX-License-Identifier: Apache-2.0
 # Benchmark a running Qwen4 mixed-model server with `vllm bench serve`.
 #
+# This is steady-state throughput. Real-session decode, TTFT, and KV numbers are
+# in docs/FIELD-SESSIONS.md; compare the two before quoting a figure.
+#
 #   ./bench-qwen4.sh
 #   NUM_PROMPTS=64 MAX_CONCURRENCY=2 MODEL_DIR=$HOME/Qwen4-35B-A3B-BF16-FP8ngram ./bench-qwen4.sh
 set -uo pipefail
@@ -22,6 +25,7 @@ GROUP_B="${GROUP_B:-990}"
 [[ -d "$MODEL_DIR" ]] || { echo "error: model dir not found: $MODEL_DIR" >&2; exit 1; }
 
 echo ">>> bench model=$MODEL prompts=$NUM_PROMPTS concurrency=$MAX_CONCURRENCY"
+echo ">>> steady-state; real-session numbers: docs/FIELD-SESSIONS.md"
 
 exec docker run --rm --network=host \
   --device /dev/kfd --device /dev/dri --group-add "$GROUP_A" --group-add "$GROUP_B" \

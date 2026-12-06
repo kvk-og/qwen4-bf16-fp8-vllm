@@ -9,6 +9,7 @@
 #   REASONING_EFFORT=low ./serve-qwen4-mixed-032.sh
 #
 # Everything below is overridable from the environment; see README.md.
+# Real-session decode, TTFT, and KV numbers: docs/FIELD-SESSIONS.md.
 set -uo pipefail
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
