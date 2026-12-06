@@ -46,9 +46,11 @@ config/qwen4cfg/config.json       # qwen4_exp config override (--hf-config-path)
 config/chat_template.jinja        # reasoning control (reasoning_effort)
 scripts/merge-bf16-fp8ngram.py    # builds the mixed checkpoint
 scripts/smoke-test.py             # verifies tool + reasoning parsers
+scripts/session-stats.py          # size + throughput of recorded DSH sessions
 docs/DEPLOYMENT-NOTES.md          # memory wall, parser traps, what was tried
 docs/TROUBLESHOOTING.md           # symptom -> cause -> fix
 docs/DSH.md                       # DSH client configuration
+docs/FIELD-SESSIONS.md            # two real sessions as the end-to-end benchmark
 ```
 
 ## Host preparation
@@ -168,6 +170,14 @@ lands in `chat_template_kwargs`; see [docs/DSH.md](docs/DSH.md).
 
 This is a single-user quality box. Concurrency does not scale well on unified
 LPDDR5X; `--max-num-seqs` is a queue cap, not a throughput multiplier.
+
+Steady-state decode is not the whole story. Two real DSH sessions that met their
+objectives (SolidCraft toolchain install; Bambu Studio + OrcaSlicer with one shared
+config library) decoded at 13.9 and 12.1 tok/s per stream, 16.8 and 13.3 tok/s on a
+median step, over 2.95M and 2.02M prompt tokens respectively — ~30–34 tok/s when both
+sequences decode at once, the ~32 tok/s this box is quoted at. Sizes, method, and the
+script that reproduces the table:
+[docs/FIELD-SESSIONS.md](docs/FIELD-SESSIONS.md).
 
 ## Limitations
 
